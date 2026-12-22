@@ -65,20 +65,36 @@ class UsuariosEnMemoria(UsuarioRepositorio):
 
 
 class PartidosEnMemoria(PartidoRepositorio):
-    def listar(self):
-        return deepcopy(list(reversed(self._conexion.partidos.values())))
+    def listar(self, yo):
+        return [self.buscar_por_id(id_partido, yo) for id_partido in reversed(self._conexion.partidos)]
 
-    def listar_por_creador(self, id_usuario):
-        return [p for p in self.listar() if p.id_usuario_creador == id_usuario]
+    def listar_por_creador(self, yo):
+        return [p for p in self.listar(yo) if p.id_usuario_creador == yo]
 
-    def buscar_por_id(self, id_partido):
-        return deepcopy(self._conexion.partidos.get(id_partido))
+    def listar_proximos(self, yo):
+        return sorted((
+            p for p in self.listar(yo)
+            if p.fe_partido > ahora_utc()
+            and ((not p.fe_cancelado and p.nm_plazas_libres) or p.fl_apuntado or p.id_usuario_creador == yo)
+        ), key=lambda p: (p.fe_partido, p.id_partido))
+
+    def listar_jugados(self, yo):
+        return sorted((
+            p for p in self.listar(yo) if p.fe_partido <= ahora_utc() and not p.fe_cancelado and p.fl_apuntado
+        ), key=lambda p: (p.fe_partido, p.id_partido), reverse=True)
+
+    def buscar_por_id(self, id_partido, yo=None):
+        partido = deepcopy(self._conexion.partidos.get(id_partido))
+        if partido:
+            sala = self._conexion.salas.get(id_partido)
+            partido.fl_apuntado = sala is not None and sala.tiene_miembro(yo)
+        return partido
 
     def crear(self, id_usuario_creador, datos):
         id_nuevo = len(self._conexion.partidos) + 1
         fila = {**datos, 'id_partido': id_nuevo, 'id_usuario_creador': id_usuario_creador, 'fe_creado': ahora_utc()}
         self._conexion.partidos[id_nuevo] = Partido.desde_fila(fila)
-        return self.buscar_por_id(id_nuevo)
+        return id_nuevo
 
 
 class SalasEnMemoria(SalaRepositorio):

@@ -1,76 +1,70 @@
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { listarPartidos } from '../../src/api/partidos';
+import { mensajeError } from '../../src/api/errores';
+import { partidosProximos } from '../../src/api/partidos';
 import { useAuth } from '../../src/auth/AuthContext';
-import { PartidoItem } from '../../src/components/PartidoItem';
+import { Button } from '../../src/components/Button';
+import { Cabecera } from '../../src/components/Cabecera';
+import { FilaPartido } from '../../src/components/FilaPartido';
+import { PieAccion } from '../../src/components/PieAccion';
+import { ProximoPartido, buscarMiProximo } from '../../src/components/ProximoPartido';
 import { Screen } from '../../src/components/Screen';
 import { colors, font, spacing } from '../../src/theme';
 
 export default function InicioScreen() {
   const { usuario } = useAuth();
   const router = useRouter();
-  const { data, isLoading } = useQuery({
-    queryKey: ['partidos'],
-    queryFn: listarPartidos,
+  const { data, isLoading, error, refetch } = useQuery({
+    queryKey: ['partidos', 'proximos'],
+    queryFn: partidosProximos,
   });
 
-  const nombre = usuario?.de_nombre || usuario?.de_usuario || 'jugador';
-  const ultimos = (data ?? []).slice(0, 3);
+  const mio = buscarMiProximo(data ?? []);
+  const otros = (data ?? []).filter((p) => p !== mio).slice(0, 3);
 
   return (
     <Screen>
-      <Text style={styles.hola}>¡Hola, {nombre}! 👋</Text>
-      <Text style={styles.sub}>Listo para el próximo partido</Text>
+      <Cabecera
+        titulo={`Hola, ${usuario?.de_nombre || usuario?.de_usuario || ''}`}
+        subtitulo={mio ? undefined : 'Apúntate a un partido o crea el tuyo'}
+      />
+      <ScrollView>
+        {mio ? <ProximoPartido partido={mio} onPress={() => router.push(`/partido/${mio.id_partido}`)} /> : null}
 
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionTitle}>Últimos partidos</Text>
-        <Pressable onPress={() => router.push('/(tabs)/partidos')}>
-          <Text style={styles.link}>Ver todos</Text>
-        </Pressable>
-      </View>
+        <View style={styles.seccion}>
+          <Text style={styles.titulo}>Próximos partidos</Text>
+          <Pressable onPress={() => router.push('/(tabs)/partidos')} accessibilityRole="button" style={styles.enlace}>
+            <Text style={styles.enlaceTexto}>Ver todos</Text>
+          </Pressable>
+        </View>
 
-      {isLoading ? (
-        <ActivityIndicator color={colors.textOnPrimary} style={{ marginTop: spacing.lg }} />
-      ) : ultimos.length === 0 ? (
-        <Text style={styles.msg}>Aún no hay partidos.</Text>
-      ) : (
-        ultimos.map((p) => (
-          <PartidoItem
-            key={p.id_partido}
-            partido={p}
-            onPress={() => router.push(`/partido/${p.id_partido}`)}
-          />
-        ))
-      )}
-
-      <Pressable style={styles.cta} onPress={() => router.push('/(tabs)/crear')}>
-        <Text style={styles.ctaText}>+ Crear partido</Text>
-      </Pressable>
+        {isLoading ? (
+          <ActivityIndicator color={colors.primary} accessibilityLabel="Cargando partidos" />
+        ) : !data ? (
+          <View style={styles.aviso}>
+            <Text style={styles.texto}>{mensajeError(error, 'No se han podido cargar los partidos.')}</Text>
+            <Button title="Reintentar" variant="secondary" onPress={() => refetch()} />
+          </View>
+        ) : otros.length === 0 ? (
+          <Text style={[styles.texto, styles.aviso]}>{mio ? 'No hay más partidos por ahora.' : 'Todavía no hay partidos.'}</Text>
+        ) : (
+          otros.map((p) => <FilaPartido key={p.id_partido} partido={p} conDia onPress={() => router.push(`/partido/${p.id_partido}`)} />)
+        )}
+      </ScrollView>
+      <PieAccion enPestanas>
+        <Button title="Crear partido" onPress={() => router.push('/(tabs)/crear')} />
+      </PieAccion>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  hola: { color: colors.textOnPrimary, fontSize: font.sizes.xl, fontWeight: font.weights.bold },
-  sub: { color: colors.textOnPrimary, opacity: 0.9, marginTop: spacing.xs, marginBottom: spacing.lg },
-  sectionHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: spacing.md,
-  },
-  sectionTitle: { color: colors.textOnPrimary, fontSize: font.sizes.lg, fontWeight: font.weights.semibold },
-  link: { color: colors.textOnPrimary, opacity: 0.9, fontWeight: font.weights.medium },
-  msg: { color: colors.textOnPrimary, opacity: 0.9 },
-  cta: {
-    marginTop: 'auto',
-    backgroundColor: colors.primaryDark,
-    borderRadius: 12,
-    height: 52,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  ctaText: { color: colors.textOnPrimary, fontWeight: font.weights.semibold, fontSize: font.sizes.md },
+  seccion: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: spacing.lg, paddingTop: spacing.md },
+  titulo: { color: colors.text, fontSize: 17, fontWeight: font.weights.bold },
+  enlace: { minHeight: 44, justifyContent: 'center' },
+  enlaceTexto: { color: colors.primary, fontSize: font.sizes.md, fontWeight: font.weights.bold },
+  aviso: { paddingHorizontal: spacing.lg, paddingVertical: spacing.sm, gap: spacing.md },
+  texto: { color: colors.textMuted, fontSize: font.sizes.md },
 });

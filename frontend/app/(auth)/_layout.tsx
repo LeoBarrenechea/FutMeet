@@ -3,10 +3,10 @@ import { Redirect, Stack } from 'expo-router';
 import { useAuth } from '../../src/auth/AuthContext';
 
 export default function AuthLayout() {
-  const { usuario, cargando } = useAuth();
+  const { usuario } = useAuth();
 
-  // Si ya hay sesión, no mostrar login/registro
-  if (!cargando && usuario) {
+  // Si ya hay sesión, no mostrar el acceso
+  if (usuario) {
     return <Redirect href="/(tabs)" />;
   }
 

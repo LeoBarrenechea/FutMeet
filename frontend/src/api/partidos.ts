@@ -1,13 +1,13 @@
 import { api } from './client';
 import { CrearPartidoPayload, Partido } from './types';
 
-export async function listarPartidos(): Promise<Partido[]> {
-  const res = await api.get<Partido[]>('/partidos');
+export async function partidosProximos(): Promise<Partido[]> {
+  const res = await api.get<Partido[]>('/partidos/proximos');
   return res.data;
 }
 
-export async function misPartidos(): Promise<Partido[]> {
-  const res = await api.get<Partido[]>('/partidos/mios');
+export async function partidosJugados(): Promise<Partido[]> {
+  const res = await api.get<Partido[]>('/partidos/jugados');
   return res.data;
 }
 

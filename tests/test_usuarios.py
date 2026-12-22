@@ -19,10 +19,20 @@ class TestPerfil:
         ana.pedir("PUT", "/usuarios/me", json={"de_nombre": "Eva"})
         assert leo.get("/usuarios/me").json()["de_nombre"] == "Leo"
 
-    @pytest.mark.xfail(reason="Pendiente: hoy se ignoran los campos vacíos")
-    def test_permite_vaciar_un_campo(self, ana):
-        ana.pedir("PUT", "/usuarios/me", json={"de_nombre": None})
-        assert ana.get("/usuarios/me").json()["de_nombre"] is None
+    @pytest.mark.parametrize("campo", ["de_nombre", "de_apellido", "de_pais"])
+    def test_permite_vaciar_un_campo(self, ana, campo):
+        ana.pedir("PUT", "/usuarios/me", json={campo: "algo"})
+        ana.pedir("PUT", "/usuarios/me", json={campo: None})
+        assert ana.get("/usuarios/me").json()[campo] is None
+
+    def test_lo_que_no_se_envia_no_cambia(self, ana):
+        ana.pedir("PUT", "/usuarios/me", json={"de_pais": "España"})
+        assert ana.get("/usuarios/me").json()["de_nombre"] == "Ana"
+
+    def test_la_posicion_no_se_puede_vaciar(self, ana):
+        ana.pedir("PUT", "/usuarios/me", json={"de_pos_fav": "portero"})
+        ana.pedir("PUT", "/usuarios/me", json={"de_pos_fav": None})
+        assert ana.get("/usuarios/me").json()["de_pos_fav"] == "portero"
 
 
 class TestOtroJugador:
@@ -35,6 +45,5 @@ class TestOtroJugador:
     def test_nunca_incluye_la_contrasena(self, ana, leo):
         assert "de_contrasena" not in ana.get(f"/usuarios/{leo.id}").json()
 
-    @pytest.mark.xfail(reason="Pendiente: el email de otros jugadores no debe ser visible")
     def test_no_muestra_su_email(self, ana, leo):
         assert "de_email" not in ana.get(f"/usuarios/{leo.id}").json()

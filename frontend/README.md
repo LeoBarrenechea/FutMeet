@@ -25,21 +25,21 @@ de la IP de tu PC (ver `src/config.ts`).
 ```
 app/                      # rutas (Expo Router, enrutado por archivos)
   _layout.tsx             # providers (QueryClient, Auth) + Stack raíz
-  index.tsx               # redirige a login o a tabs según sesión
-  (auth)/                 # login + registro (gate: si hay sesión, va a tabs)
+  index.tsx               # redirige al acceso o a las pestañas según la sesión
+  (auth)/acceso.tsx       # entrar y crear cuenta (si hay sesión, va a las pestañas)
   (tabs)/                 # Inicio / Partidos / Crear / Perfil (gate: exige sesión)
 src/
   config.ts               # URL del backend (auto-IP en desarrollo)
   theme/                  # colores, spacing, tipografía
   api/                    # client axios (JWT + refresh) + auth/usuarios/partidos
   auth/                   # AuthContext + almacenamiento seguro del token
-  components/             # Button, Input, Card, Screen, PartidoItem
+  components/             # piezas de la interfaz (Cabecera, Campo, Camiseta, Button, Input…)
 ```
 
 ## Estado actual
 - ✅ Login, registro y auto-login (sesión persistida con expo-secure-store).
 - ✅ Refresh de token automático en 401.
-- ✅ Tabs: Inicio, Últimos partidos, Crear partido, Perfil (con edición y logout).
+- ✅ Pestañas: Inicio, Partidos (próximos y jugados), Crear y Perfil.
 - ✅ Sala/chat en tiempo real por WebSocket (toca un partido para entrar).
 - ⏳ Pendiente: evaluar jugadores, amigos, push, recuperar contraseña.
 

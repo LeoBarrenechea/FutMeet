@@ -6,7 +6,7 @@ class TestSala:
     def test_unirse_dos_veces_no_duplica(self, leo, partido):
         leo.pedir("POST", f"/partidos/{partido}/sala/unirse")
         sala = leo.pedir("POST", f"/partidos/{partido}/sala/unirse").json()
-        assert [m["de_usuario"] for m in sala["miembros"]] == ["leo"]
+        assert sorted(m["de_usuario"] for m in sala["miembros"]) == ["ana", "leo"]  # Ana lo creó
         assert leo.get(f"/partidos/{partido}/sala").json() == sala
 
     def test_404_si_el_partido_no_existe(self, ana):

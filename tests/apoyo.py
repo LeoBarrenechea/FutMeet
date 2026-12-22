@@ -93,7 +93,7 @@ class Jugador:
         return self.pedir("GET", url, **opciones)
 
     def crear_partido(self, **cambios) -> int:
-        datos = {"de_lugar": "Campo Norte", "fe_partido": "2030-05-01T18:00:00Z", **cambios}
+        datos = {"de_lugar": "Campo Norte", "fe_partido": "2030-05-01T18:00:00Z", "nm_plazas_libres": 5, **cambios}
         respuesta = self.pedir("POST", "/partidos", json=datos)
         assert respuesta.status_code == 201, respuesta.text
         return respuesta.json()["id_partido"]

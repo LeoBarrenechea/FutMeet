@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime
 from threading import Barrier
 
 import pytest
@@ -9,6 +10,8 @@ from app.core.config import Settings
 from app.models.almacen import AlmacenMySQL
 from app.models.base_datos import BaseDatos, DatoDuplicado
 from tests.apoyo import BaseDePruebas, Jugador
+
+PARTIDO = {"de_lugar": "Campo", "fe_partido": datetime(2030, 5, 1, 18), "nm_plazas_libres": 5}
 
 
 class TestSeguro:
@@ -25,18 +28,18 @@ class TestTransacciones:
         with pytest.raises(ZeroDivisionError):
             with almacen.transaccion() as datos:
                 usuario = datos.usuarios.crear(Jugador.datos_registro("ana"), "hash")
-                partido = datos.partidos.crear(usuario.id_usuario, {"de_lugar": "Campo"})
-                assert datos.partidos.buscar_por_id(partido.id_partido) is not None
+                id_partido = datos.partidos.crear(usuario.id_usuario, PARTIDO)
+                assert datos.partidos.buscar_por_id(id_partido) is not None
                 raise ZeroDivisionError
 
         with almacen.transaccion() as datos:
             assert datos.usuarios.buscar_por_usuario("ana") is None
-            assert datos.partidos.listar() == []
+            assert datos.partidos.listar(yo=1) == []
 
     def test_si_todo_va_bien_se_guarda_junto(self, almacen):
         with almacen.transaccion() as datos:
             usuario = datos.usuarios.crear(Jugador.datos_registro("ana"), "hash")
-            datos.partidos.crear(usuario.id_usuario, {"de_lugar": "Campo"})
+            datos.partidos.crear(usuario.id_usuario, PARTIDO)
         with almacen.transaccion() as datos:
             assert [p.de_lugar for p in datos.partidos.listar_por_creador(usuario.id_usuario)] == ["Campo"]
 
@@ -54,7 +57,7 @@ class TestTransacciones:
                 with almacen.transaccion():
                     raise ZeroDivisionError
         with almacen.transaccion() as datos:
-            assert datos.partidos.listar() == []
+            assert datos.partidos.listar(yo=1) == []
 
 
 class TestPeticionesALaVez:

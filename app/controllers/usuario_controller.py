@@ -4,7 +4,7 @@ from app.controllers.controlador_base import ControladorBase
 from app.core.deps import usuario_actual
 from app.models.almacen import Almacen
 from app.models.usuario_model import Usuario
-from app.views.usuario_view import UsuarioOut, UsuarioUpdate
+from app.views.usuario_view import UsuarioOut, UsuarioPublicoOut, UsuarioUpdate
 
 
 class UsuarioController(ControladorBase):
@@ -19,7 +19,7 @@ class UsuarioController(ControladorBase):
         # "/me" va antes que "/{id_usuario}" para que no lo capture
         self.router.get("/me", response_model=UsuarioOut)(self.get_me)
         self.router.put("/me", response_model=UsuarioOut)(self.update_me)
-        self.router.get("/{id_usuario}", response_model=UsuarioOut)(self.get_usuario)
+        self.router.get("/{id_usuario}", response_model=UsuarioPublicoOut)(self.get_usuario)
 
     def get_me(self, usuario: Usuario = Depends(usuario_actual)):
         return usuario
