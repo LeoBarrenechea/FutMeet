@@ -17,7 +17,7 @@ class TestSeguro:
 
     def test_se_niega_a_vaciar_la_base_real(self):
         with pytest.raises(RuntimeError):
-            BaseDePruebas(Settings(DB_NAME="futmeet"))
+            BaseDePruebas(Settings(DB_NAME="futmeet", JWT_SECRET="x" * 40))
 
 
 class TestTransacciones:
