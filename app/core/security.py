@@ -3,7 +3,7 @@ from typing import Any
 
 import jwt
 
-from app.core.config import Settings, settings
+from app.core.config import Settings
 
 
 class TokenInvalido(Exception):
@@ -50,6 +50,3 @@ class GestorTokens:
             return int(payload["sub"])
         except (KeyError, TypeError, ValueError) as error:
             raise TokenInvalido("Token sin usuario") from error
-
-
-tokens = GestorTokens(settings)

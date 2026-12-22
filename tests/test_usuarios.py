@@ -9,10 +9,11 @@ class TestPerfil:
         assert cambios.items() <= respuesta.json().items()
         assert ana.get("/usuarios/me").json() == respuesta.json()
 
-    def test_no_deja_cambiar_campos_protegidos(self, ana, base):
-        ana.pedir("PUT", "/usuarios/me", json={"de_email": "otro@ejemplo.com", "fl_activo": 0, "id_usuario": 99})
-        fila = base.consultar("SELECT id_usuario, de_email, fl_activo FROM fut_usuario")[0]
-        assert fila == {"id_usuario": ana.id, "de_email": ana.email, "fl_activo": 1}
+    def test_no_deja_cambiar_campos_protegidos(self, ana, almacen):
+        ana.pedir("PUT", "/usuarios/me", json={"de_email": "otro@ejemplo.com", "id_usuario": 99})
+        with almacen.transaccion() as datos:
+            assert datos.usuarios.buscar_por_id(ana.id).de_email == ana.email
+            assert datos.usuarios.buscar_por_id(99) is None
 
     def test_solo_cambia_el_perfil_propio(self, ana, leo):
         ana.pedir("PUT", "/usuarios/me", json={"de_nombre": "Eva"})

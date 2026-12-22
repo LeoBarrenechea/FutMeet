@@ -20,6 +20,3 @@ class Settings(BaseSettings):
     APP_NAME: str = "FutMeet API"
     DEBUG: bool = True
     CORS_ORIGINS: str = "*"  # separado por comas
-
-
-settings = Settings()

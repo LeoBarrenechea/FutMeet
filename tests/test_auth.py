@@ -3,18 +3,18 @@ from datetime import datetime, timedelta, timezone
 import jwt
 import pytest
 
-from app.core.config import settings
-from tests.apoyo import Jugador
+from tests.apoyo import SECRETO, Jugador
 
 
 class TestRegistro:
-    def test_crea_el_usuario_sin_devolver_la_contrasena(self, api, base):
+    def test_crea_el_usuario_sin_devolver_la_contrasena(self, api, almacen):
         respuesta = api.post("/auth/register", json=Jugador.datos_registro("ana"))
         assert respuesta.status_code == 201
         assert respuesta.json()["de_usuario"] == "ana"
         assert "de_contrasena" not in respuesta.json()
 
-        guardada = base.consultar("SELECT de_contrasena FROM fut_usuario")[0]["de_contrasena"]
+        with almacen.transaccion() as datos:
+            guardada = datos.usuarios.buscar_por_usuario("ana").de_contrasena
         assert guardada.startswith("$2") and Jugador.CONTRASENA not in guardada
 
     def test_rechaza_email_y_usuario_repetidos(self, api, ana):
@@ -61,7 +61,7 @@ class TestLogin:
 
 class TestTokens:
     @staticmethod
-    def _firmar(id_usuario, secreto=settings.JWT_SECRET, minutos=5, algoritmo="HS256"):
+    def _firmar(id_usuario, secreto=SECRETO, minutos=5, algoritmo="HS256"):
         caduca = datetime.now(timezone.utc) + timedelta(minutes=minutos)
         return jwt.encode({"sub": str(id_usuario), "type": "access", "exp": caduca}, secreto, algorithm=algoritmo)
 

@@ -5,6 +5,7 @@ from pathlib import Path
 import mysql.connector
 
 RAIZ = Path(__file__).resolve().parent.parent
+SECRETO = "secreto-solo-para-pruebas-de-mas-de-32-caracteres"
 
 
 class BaseDePruebas:

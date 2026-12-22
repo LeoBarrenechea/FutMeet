@@ -1,144 +1,118 @@
 import logging
-from typing import Any, Dict, List, Optional
+from collections.abc import Iterator
+from contextlib import contextmanager
+from threading import Lock
+from typing import Any, Optional
 
-from mysql.connector import Error, pooling
+from mysql.connector import Error, errorcode, pooling
 
-from app.core.config import settings
+from app.core.config import Settings
 
 logger = logging.getLogger(__name__)
 
-class BaseDatos:
+
+class ErrorBaseDatos(Exception):
+    """La base de datos no pudo completar la operación."""
+
+
+class DatoDuplicado(ErrorBaseDatos):
+    """Ya existe una fila con un valor que debe ser único."""
+
+
+class Conexion:
     """
-    Gestor de conexión a BD MySQL con pool de conexiones seguro.
-    Las credenciales salen de la configuración (.env):
-    - DB_HOST, DB_USER, DB_PASS, DB_NAME
+    Consultas dentro de una transacción abierta. La entrega BaseDatos.transaccion().
+
+    El SQL lleva siempre parámetros (`%(nombre)s`); nunca se concatenan valores.
     """
-    
-    _pool: Optional[pooling.MySQLConnectionPool] = None
-    
-    def __init__(
-            self, 
-            host: Optional[str] = None, 
-            userDB: Optional[str] = None, 
-            contrasenya: Optional[str] = None, 
-            database: Optional[str] = None
-        ) -> None:
-        
-        self.__HOST = host or settings.DB_HOST
-        self.__USER = userDB or settings.DB_USER
-        self.__PASSWORD = contrasenya or settings.DB_PASS
-        self.__DATABASE = database or settings.DB_NAME
-        
-        self.__sql: str = ""
-        self.__conexion: Optional[Any] = None
-        self.__cursor: Optional[Any] = None
 
-    def __enter__(self) -> "BaseDatos":
+    def __init__(self, cursor: Any) -> None:
+        self._cursor = cursor
+
+    def consultar(self, sql: str, params: Optional[dict[str, Any]] = None) -> list[dict[str, Any]]:
+        """Ejecuta un SELECT y devuelve las filas como diccionarios."""
+        self._ejecutar(sql, params)
+        return self._cursor.fetchall()
+
+    def insertar(self, sql: str, valores: dict[str, Any]) -> int:
+        """Ejecuta un INSERT y devuelve el id nuevo."""
+        self._ejecutar(sql, valores)
+        return self._cursor.lastrowid or 0
+
+    def modificar(self, sql: str, valores: dict[str, Any]) -> None:
+        """Ejecuta un INSERT, UPDATE o DELETE del que no se necesita el id."""
+        self._ejecutar(sql, valores)
+
+    def _ejecutar(self, sql: str, params: Optional[dict[str, Any]]) -> None:
         try:
-            # Crear pool una sola vez (singleton pattern)
-            if BaseDatos._pool is None:
-                BaseDatos._pool = pooling.MySQLConnectionPool(
-                    pool_name="futmeet_pool",
-                    pool_size=5,
-                    pool_reset_session=True,
-                    host=self.__HOST,
-                    user=self.__USER,
-                    password=self.__PASSWORD,
-                    database=self.__DATABASE,
-                    autocommit=False,
-                    connection_timeout=10,
-                )
-            
-            self.__conexion = BaseDatos._pool.get_connection()
-            self.__cursor = self.__conexion.cursor(dictionary=True)
-            logger.debug(f"Conexión establecida a {self.__DATABASE}")
-            return self
-            
-        except Error as e:
-            logger.error(f"Error al conectar a la base de datos: {e}")
-            raise
-
-    def __exit__(self, exc_type, exc_value, traceback) -> None:
-        try:
-            if self.__cursor:
-                self.__cursor.close()
-            if self.__conexion and self.__conexion.is_connected():
-                self.__conexion.close()
-                logger.debug("Conexión cerrada")
-        except Error as e:
-            logger.error(f"Error al cerrar conexión: {e}")
-
-    def query(self, sql: str) -> None:
-        """
-        Almacenar consulta SQL con protección contra SQL Injection.
-        Debe usarse con parámetros en el diccionario de valores.
-        
-        Ejemplo correcto:
-            db.query("SELECT * FROM usuarios WHERE ciudad = %(ciudad)s")
-        
-        Nunca hacer concatenación directa con variables.
-        """
-        if not sql or not isinstance(sql, str):
-            raise ValueError("SQL debe ser una cadena no vacía")
-        self.__sql = sql
-
-    def get(self, params: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
-        """
-        Ejecutar SELECT almacenada en query() con parámetros seguros.
-        
-        Args:
-            params: Diccionario con valores para los placeholders
-            
-        Returns:
-            Lista de registros como diccionarios
-        """
-        if self.__cursor is None:
-            raise RuntimeError("La conexión no está abierta. Usa: with BaseDatos() as db:")
-        
-        try:
-            if params:
-                self.__cursor.execute(self.__sql, params)
-            else:
-                self.__cursor.execute(self.__sql)
-            
-            resultado = self.__cursor.fetchall()
-            logger.debug(f"Query ejecutada: {len(resultado)} registros obtenidos")
-            return resultado
-            
-        except Error as e:
-            logger.error(f"Error al ejecutar consulta: {e}")
-            raise
-
-    def lastId(self) -> int:
-        """Devuelve el id autogenerado del último INSERT (0 si no hay)."""
-        if self.__cursor is None:
-            return 0
-        return self.__cursor.lastrowid or 0
-
-    def insert(self, valores: Dict[str, Any]) -> bool:
-        """
-        Ejecutar INSERT/UPDATE/DELETE con parámetros seguros.
-        La consulta SQL debe estar almacenada previamente en query().
-        
-        Args:
-            valores: Diccionario con los valores a insertar/actualizar
-            
-        Returns:
-            True si la operación fue exitosa, False en caso contrario
-        """
-        if self.__cursor is None or self.__conexion is None:
-            raise RuntimeError("La conexión no está abierta. Usa: with BaseDatos() as db:")
-        
-        if not isinstance(valores, dict):
-            raise ValueError("Los valores deben ser un diccionario")
-        
-        try:
-            self.__cursor.execute(self.__sql, valores)
-            self.__conexion.commit()
-            logger.info(f"INSERT/UPDATE/DELETE: {self.__cursor.rowcount} filas afectadas")
-            return True
-            
+            self._cursor.execute(sql, params or {})
         except Error as error:
-            self.__conexion.rollback()
-            logger.error(f"Error al ejecutar consulta: {error}")
-            return False
+            # Solo el código: el mensaje de MySQL puede incluir datos personales
+            logger.error("Error %s al ejecutar una consulta", error.errno)
+            tipo = DatoDuplicado if error.errno == errorcode.ER_DUP_ENTRY else ErrorBaseDatos
+            raise tipo(f"Error {error.errno} de MySQL") from error
+
+
+class BaseDatos:
+    """Conexiones a MySQL. Recibe la configuración y las abre cuando hacen falta."""
+
+    def __init__(self, config: Settings) -> None:
+        self._config = config
+        self._pool: Optional[pooling.MySQLConnectionPool] = None
+        self._cerrojo = Lock()
+
+    @contextmanager
+    def transaccion(self) -> Iterator[Conexion]:
+        """
+        Todo lo que se haga dentro se guarda junto al terminar. Si algo falla,
+        no se guarda nada y el error sigue su curso.
+        """
+        conexion = self._obtener_conexion()
+        try:
+            cursor = conexion.cursor(dictionary=True)
+            try:
+                yield Conexion(cursor)
+                self._confirmar(conexion)
+            except BaseException:
+                self._deshacer(conexion)
+                raise
+            finally:
+                cursor.close()
+        finally:
+            conexion.close()  # la devuelve al pool
+
+    def _obtener_conexion(self) -> Any:
+        try:
+            with self._cerrojo:
+                if self._pool is None:
+                    self._pool = pooling.MySQLConnectionPool(
+                        pool_name="futmeet_pool",
+                        pool_size=5,
+                        pool_reset_session=True,
+                        host=self._config.DB_HOST,
+                        user=self._config.DB_USER,
+                        password=self._config.DB_PASS,
+                        database=self._config.DB_NAME,
+                        autocommit=False,
+                        connection_timeout=10,
+                    )
+            return self._pool.get_connection()
+        except Error as error:
+            logger.error("Error %s al conectar con la base de datos", error.errno)
+            raise ErrorBaseDatos("No hay conexión con la base de datos") from error
+
+    @staticmethod
+    def _confirmar(conexion: Any) -> None:
+        try:
+            conexion.commit()
+        except Error as error:
+            logger.error("Error %s al guardar la transacción", error.errno)
+            raise ErrorBaseDatos("No se pudo guardar la transacción") from error
+
+    @staticmethod
+    def _deshacer(conexion: Any) -> None:
+        try:
+            conexion.rollback()
+        except Error as error:
+            # Si se perdió la conexión, MySQL ya deshace la transacción por su cuenta
+            logger.error("Error %s al deshacer la transacción", error.errno)
