@@ -92,3 +92,22 @@ class TestSinBaseDeDatos:
             respuesta = api.post("/auth/login", json={"email": "a@ejemplo.com", "contrasena": "x"})
         assert respuesta.status_code == 500
         assert respuesta.json() == {"detail": "No se pudo completar la operación. Inténtalo de nuevo."}
+
+
+class TestBaseReal:
+    """Lo que solo se puede comprobar con MySQL."""
+
+    def test_todas_las_conexiones_usan_utc(self, config, base):
+        bd = BaseDatos(config)
+        for _ in range(12):  # más que conexiones hay: se comprueba también al reutilizarlas
+            with bd.transaccion() as conexion:
+                fila = conexion.consultar(
+                    "SELECT @@session.time_zone AS zona, TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW()) AS desfase"
+                )[0]
+            assert fila == {"zona": "+00:00", "desfase": 0}
+
+    def test_eliminar_una_cuenta_elimina_sus_estadisticas(self, base, ana):
+        base.ejecutar("INSERT INTO fut_estadisticas_usuario (id_usuario) VALUES (%s)", (ana.id,))
+        for eliminado in (1, 0):
+            base.ejecutar("UPDATE fut_usuario SET fl_eliminado = %s WHERE id_usuario = %s", (eliminado, ana.id))
+            assert base.consultar("SELECT fl_eliminado FROM fut_estadisticas_usuario") == [{"fl_eliminado": eliminado}]

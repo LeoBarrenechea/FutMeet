@@ -8,7 +8,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from copy import deepcopy
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from threading import RLock
 
 from app.models.almacen import Almacen, Repositorios
@@ -21,6 +21,10 @@ from app.models.sala_model import Miembro, Sala
 from app.models.sala_repositorio import SalaRepositorio
 from app.models.usuario_model import Usuario
 from app.models.usuario_repositorio import UsuarioRepositorio
+
+
+def ahora_utc() -> datetime:
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 @dataclass
@@ -72,7 +76,7 @@ class PartidosEnMemoria(PartidoRepositorio):
 
     def crear(self, id_usuario_creador, datos):
         id_nuevo = len(self._conexion.partidos) + 1
-        fila = {**datos, 'id_partido': id_nuevo, 'id_usuario_creador': id_usuario_creador, 'fe_creado': datetime.now()}
+        fila = {**datos, 'id_partido': id_nuevo, 'id_usuario_creador': id_usuario_creador, 'fe_creado': ahora_utc()}
         self._conexion.partidos[id_nuevo] = Partido.desde_fila(fila)
         return self.buscar_por_id(id_nuevo)
 
@@ -89,7 +93,7 @@ class SalasEnMemoria(SalaRepositorio):
         guardada = self._conexion.salas[sala.id_partido]
         if not guardada.tiene_miembro(id_usuario):
             usuario = self._conexion.usuarios[id_usuario]
-            guardada.miembros.append(Miembro(id_usuario, usuario.de_usuario, usuario.de_nombre, datetime.now()))
+            guardada.miembros.append(Miembro(id_usuario, usuario.de_usuario, usuario.de_nombre, ahora_utc()))
         sala.miembros = deepcopy(guardada.miembros)
 
 
@@ -110,7 +114,7 @@ class ComentariosEnMemoria(ComentarioRepositorio):
             de_usuario=autor.de_usuario,
             de_nombre=autor.de_nombre,
             de_comentario=texto,
-            fe_creado=datetime.now().replace(microsecond=0),
+            fe_creado=ahora_utc().replace(microsecond=0),
         )
         self._conexion.comentarios.append(comentario)
         return deepcopy(comentario)

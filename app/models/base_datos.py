@@ -94,6 +94,7 @@ class BaseDatos:
                         password=self._config.DB_PASS,
                         database=self._config.DB_NAME,
                         autocommit=False,
+                        time_zone="+00:00",  # todas las fechas, en UTC
                         connection_timeout=10,
                     )
             return self._pool.get_connection()
