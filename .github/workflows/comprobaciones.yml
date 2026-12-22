@@ -1,0 +1,61 @@
+name: Comprobaciones
+
+# Se ejecuta con cada subida, en cualquier rama. El resultado también aparece en la pull request.
+on:
+  push:
+    branches: ["**"]
+  workflow_dispatch: # permite lanzarlo a mano desde la pestaña Actions
+
+# Solo necesita leer el código
+permissions:
+  contents: read
+
+# Si subes otra vez antes de que termine, cancela la comprobación anterior
+concurrency:
+  group: comprobaciones-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  servidor:
+    name: Servidor (Python)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt ruff==0.17.8
+      - name: Buscar errores en el código
+        # E9: errores de sintaxis. F: nombres sin definir, importaciones sin usar...
+        run: ruff check --select E9,F app
+      - name: Comprobar que la API se monta
+        # No necesita base de datos: la conexión solo se abre al consultar
+        env:
+          JWT_SECRET: valor-de-prueba-solo-para-comprobaciones
+        run: python -c "from app.main import app; assert '/partidos' in app.openapi()['paths']; print('API correcta')"
+
+  app-movil:
+    name: App móvil (Expo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Comprobar tipos
+        run: npx tsc --noEmit
+      - name: Comprobar que la app se empaqueta
+        run: npx expo export --platform android --output-dir "$RUNNER_TEMP/paquete"
+        env:
+          EXPO_NO_TELEMETRY: "1"
