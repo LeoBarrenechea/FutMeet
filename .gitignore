@@ -1,0 +1,34 @@
+# Ignorar archivos compilados de Python
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Entornos virtuales (si están en el proyecto)
+venv/
+.venv/
+
+# Archivos de configuración del entorno
+.env
+.env.*
+!.env.example
+*.env
+*.ini
+*.local
+*.log
+
+# Archivos de VSCode
+.vscode/
+
+# Archivos del sistema operativo
+.DS_Store
+Thumbs.db
+
+# Copias de la base de datos (contienen datos personales)
+*copia*.sql
+*.dump
+
+# Pruebas
+.pytest_cache/
+
+/db/
+/legacy/
