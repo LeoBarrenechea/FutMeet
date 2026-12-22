@@ -43,7 +43,7 @@ src/
 - ✅ Sala/chat en tiempo real por WebSocket (toca un partido para entrar).
 - ⏳ Pendiente: evaluar jugadores, amigos, push, recuperar contraseña.
 
-> ⚠️ El chat todavía no funciona: falta una migración. **No aplicar `db/002_sala_chat.sql` en su versión actual**.
+> ⚠️ El chat necesita la migración `002_sala_chat.sql` aplicada en la base de datos.
 
 ## Verificación
 ```bash

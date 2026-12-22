@@ -7,7 +7,7 @@ class TestCrearPartido:
         partido = ana.get(f"/partidos/{id_partido}").json()
         assert partido["de_lugar"] == "Campo Sur"
         assert partido["de_pais"] == "España"
-        assert partido["fe_partido"] == "2030-05-01T18:00:00"
+        assert partido["fe_partido"] == "2030-05-01T18:00:00Z"
         assert partido["id_usuario_creador"] == ana.id
 
     def test_un_usuario_puede_crear_varios(self, ana):
@@ -30,6 +30,14 @@ class TestCrearPartido:
     def test_admite_emojis(self, ana):
         id_partido = ana.crear_partido(de_lugar="Campo ⚽🔥")
         assert ana.get(f"/partidos/{id_partido}").json()["de_lugar"] == "Campo ⚽🔥"
+
+    def test_la_fecha_se_guarda_en_utc(self, ana):
+        id_partido = ana.crear_partido(fe_partido="2030-07-01T20:00:00+02:00")
+        assert ana.get(f"/partidos/{id_partido}").json()["fe_partido"] == "2030-07-01T18:00:00Z"
+
+    @pytest.mark.parametrize("fecha", ["2030-05-01T18:00:00", "9999-12-31T23:59:59-05:00"])
+    def test_rechaza_fechas_sin_zona_o_fuera_de_rango(self, ana, fecha):
+        assert ana.pedir("POST", "/partidos", json={"de_lugar": "Campo", "fe_partido": fecha}).status_code == 422
 
     @pytest.mark.xfail(reason="Pendiente: la fecha debe ser obligatoria")
     def test_exige_la_fecha(self, ana):

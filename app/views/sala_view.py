@@ -1,14 +1,15 @@
-from datetime import datetime
 from typing import Optional
 
 from pydantic import BaseModel, Field
+
+from app.views.fechas import FechaSalida
 
 
 class MiembroOut(BaseModel):
     id_usuario: int
     de_usuario: str
     de_nombre: Optional[str] = None
-    fe_union: Optional[datetime] = None
+    fe_union: Optional[FechaSalida] = None
 
     model_config = {"from_attributes": True}
 
@@ -32,6 +33,6 @@ class ComentarioOut(BaseModel):
     de_usuario: str
     de_nombre: Optional[str] = None
     de_comentario: str
-    fe_creado: Optional[datetime] = None
+    fe_creado: Optional[FechaSalida] = None
 
     model_config = {"from_attributes": True}
