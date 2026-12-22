@@ -6,7 +6,9 @@ from starlette.concurrency import run_in_threadpool
 from app.controllers.controlador_base import ControladorBase
 from app.core.conexiones_chat import GestorConexiones
 from app.core.deps import Autenticador, usuario_actual
-from app.models.partido_model import Partido
+from app.models.almacen import Almacen
+from app.models.base_datos import ErrorBaseDatos
+from app.models.comentario_model import Comentario
 from app.models.sala_model import Sala
 from app.models.usuario_model import Usuario
 from app.views.sala_view import ComentarioOut
@@ -18,7 +20,8 @@ class ChatController(ControladorBase):
     etiqueta = "chat"
     MAX_CARACTERES = 300
 
-    def __init__(self, autenticador: Autenticador, conexiones: GestorConexiones) -> None:
+    def __init__(self, almacen: Almacen, autenticador: Autenticador, conexiones: GestorConexiones) -> None:
+        self._almacen = almacen
         self._autenticador = autenticador
         self._conexiones = conexiones
         super().__init__()
@@ -34,13 +37,18 @@ class ChatController(ControladorBase):
         before: Optional[int] = Query(None, description="id_comentario para paginar hacia atrás"),
         _: Usuario = Depends(usuario_actual),
     ):
-        sala = Sala.buscar_por_partido(id_partido)
-        return sala.historial(limit=limit, before_id=before) if sala else []
+        with self._almacen.transaccion() as datos:
+            sala = datos.salas.buscar_por_partido(id_partido)
+            return datos.comentarios.listar_por_sala(sala.id_sala, limit, before) if sala else []
 
     async def chat_ws(self, websocket: WebSocket, id_partido: int):
         # La BD es síncrona: se consulta en otro hilo para no bloquear el resto de chats
-        usuario = await run_in_threadpool(self._identificar, websocket)
-        sala = await run_in_threadpool(self._entrar, id_partido, usuario) if usuario else None
+        try:
+            usuario = await run_in_threadpool(self._identificar, websocket)
+            sala = await run_in_threadpool(self._entrar, id_partido, usuario) if usuario else None
+        except ErrorBaseDatos:
+            await websocket.close(code=status.WS_1011_INTERNAL_ERROR)
+            return
         if usuario is None or sala is None:
             await websocket.close(code=status.WS_1008_POLICY_VIOLATION)
             return
@@ -63,10 +71,14 @@ class ChatController(ControladorBase):
         texto = str(data.get("de_comentario", "")).strip()[:self.MAX_CARACTERES]
         if not texto:
             return
-        comentario = await run_in_threadpool(sala.publicar, usuario.id_usuario, texto)
-        if comentario:
-            mensaje = ComentarioOut.model_validate(comentario).model_dump(mode="json")
-            await self._conexiones.difundir(sala.id_sala, mensaje)
+        # Se reparte cuando ya está guardado
+        comentario = await run_in_threadpool(self._publicar, sala.id_sala, usuario.id_usuario, texto)
+        mensaje = ComentarioOut.model_validate(comentario).model_dump(mode="json")
+        await self._conexiones.difundir(sala.id_sala, mensaje)
+
+    def _publicar(self, id_sala: int, id_usuario: int, texto: str) -> Comentario:
+        with self._almacen.transaccion() as datos:
+            return datos.comentarios.crear(id_sala, id_usuario, texto)
 
     def _identificar(self, websocket: WebSocket) -> Usuario | None:
         """
@@ -78,11 +90,11 @@ class ChatController(ControladorBase):
             return None
         return self._autenticador.identificar(protocolos[1])
 
-    @staticmethod
-    def _entrar(id_partido: int, usuario: Usuario) -> Sala | None:
+    def _entrar(self, id_partido: int, usuario: Usuario) -> Sala | None:
         """Une al usuario a la sala (la crea si hace falta). None si no hay partido."""
-        partido = Partido.buscar_por_id(id_partido)
-        sala = partido.abrir_sala() if partido else None
-        if sala:
-            sala.unir(usuario.id_usuario)
-        return sala
+        with self._almacen.transaccion() as datos:
+            if datos.partidos.buscar_por_id(id_partido) is None:
+                return None
+            sala = datos.salas.abrir(id_partido)
+            datos.salas.unir(sala, usuario.id_usuario)
+            return sala

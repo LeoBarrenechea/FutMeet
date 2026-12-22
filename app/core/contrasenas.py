@@ -4,19 +4,18 @@ import bcrypt
 class GestorContrasenas:
     """Hash y comprobación de contraseñas con bcrypt."""
 
-    # Más rondas es más seguro pero más lento
-    RONDAS = 12
+    def __init__(self, rondas: int = 12) -> None:
+        # Más rondas es más seguro pero más lento
+        self._rondas = rondas
 
-    @classmethod
-    def hashear(cls, contrasena: str) -> str:
+    def hashear(self, contrasena: str) -> str:
         """Devuelve el hash como texto. ValueError si la contraseña está vacía."""
         if not contrasena or not isinstance(contrasena, str):
             raise ValueError("La contraseña debe ser una cadena de texto no vacía")
-        salt = bcrypt.gensalt(rounds=cls.RONDAS)
+        salt = bcrypt.gensalt(rounds=self._rondas)
         return bcrypt.hashpw(contrasena.encode('utf-8'), salt).decode('utf-8')
 
-    @staticmethod
-    def comprobar(contrasena: str, hash_guardado: str) -> bool:
+    def comprobar(self, contrasena: str, hash_guardado: str) -> bool:
         """True si la contraseña corresponde al hash."""
         if not contrasena or not hash_guardado:
             return False
