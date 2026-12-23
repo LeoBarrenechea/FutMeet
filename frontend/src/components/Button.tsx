@@ -1,11 +1,6 @@
+import { Ionicons } from '@expo/vector-icons';
 import React from 'react';
-import {
-  ActivityIndicator,
-  Pressable,
-  StyleSheet,
-  Text,
-  ViewStyle,
-} from 'react-native';
+import { ActivityIndicator, Pressable, StyleProp, StyleSheet, Text, ViewStyle } from 'react-native';
 
 import { colors, font, radius, spacing } from '../theme';
 
@@ -14,35 +9,37 @@ interface Props {
   onPress: () => void;
   loading?: boolean;
   disabled?: boolean;
-  variant?: 'primary' | 'secondary';
-  style?: ViewStyle;
+  /** `primary`: la acción de la pantalla. `danger`: borde rojo. `dangerSolid`: confirmar algo delicado. */
+  variant?: 'primary' | 'secondary' | 'danger' | 'dangerSolid';
+  icon?: keyof typeof Ionicons.glyphMap;
+  style?: StyleProp<ViewStyle>;
 }
 
-export function Button({
-  title,
-  onPress,
-  loading,
-  disabled,
-  variant = 'primary',
-  style,
-}: Props) {
-  const isSecondary = variant === 'secondary';
+const TEXTO = {
+  primary: colors.text,
+  secondary: colors.primary,
+  danger: colors.danger,
+  dangerSolid: colors.textOnPrimary,
+};
+
+export function Button({ title, onPress, loading, disabled, variant = 'primary', icon, style }: Props) {
+  const color = TEXTO[variant];
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled || loading}
-      style={({ pressed }) => [
-        styles.base,
-        isSecondary ? styles.secondary : styles.primary,
-        (disabled || loading) && styles.disabled,
-        pressed && styles.pressed,
-        style,
-      ]}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityState={{ disabled: !!disabled || !!loading, busy: !!loading }}
+      style={({ pressed }) => [styles.base, styles[variant], pressed && styles.pressed, disabled && styles.disabled, style]}
     >
       {loading ? (
-        <ActivityIndicator color={isSecondary ? colors.primary : colors.textOnPrimary} />
+        <ActivityIndicator color={color} />
       ) : (
-        <Text style={[styles.text, isSecondary && styles.textSecondary]}>{title}</Text>
+        <>
+          {icon ? <Ionicons name={icon} size={20} color={color} /> : null}
+          <Text style={[styles.text, { color }]}>{title}</Text>
+        </>
       )}
     </Pressable>
   );
@@ -50,20 +47,20 @@ export function Button({
 
 const styles = StyleSheet.create({
   base: {
-    height: 52,
+    minHeight: 52,
     borderRadius: radius.md,
+    flexDirection: 'row',
+    gap: spacing.sm,
     alignItems: 'center',
     justifyContent: 'center',
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
   },
-  primary: { backgroundColor: colors.primaryDark },
-  secondary: { backgroundColor: 'transparent', borderWidth: 1.5, borderColor: colors.primary },
+  primary: { backgroundColor: colors.accent },
+  secondary: { borderWidth: 2, borderColor: colors.primary },
+  danger: { borderWidth: 2, borderColor: colors.danger },
+  dangerSolid: { backgroundColor: colors.danger },
   disabled: { opacity: 0.6 },
-  pressed: { opacity: 0.85 },
-  text: {
-    color: colors.textOnPrimary,
-    fontSize: font.sizes.md,
-    fontWeight: font.weights.semibold,
-  },
-  textSecondary: { color: colors.primary },
+  pressed: { opacity: 0.8 },
+  text: { fontSize: font.sizes.md, fontWeight: font.weights.bold, textAlign: 'center', flexShrink: 1 },
 });

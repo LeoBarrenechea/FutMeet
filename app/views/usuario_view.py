@@ -33,13 +33,20 @@ class UsuarioUpdate(BaseModel):
     de_pais: Optional[str] = Field(default=None, max_length=50)
 
 
-class UsuarioOut(BaseModel):
+class UsuarioPublicoOut(BaseModel):
+    """Lo que ven los demás jugadores: sin email."""
+
     id_usuario: int
     de_usuario: str
-    de_email: EmailStr
     de_nombre: Optional[str] = None
     de_apellido: Optional[str] = None
     de_pos_fav: str
     de_pais: Optional[str] = None
 
     model_config = {"from_attributes": True}
+
+
+class UsuarioOut(UsuarioPublicoOut):
+    """Lo que ve cada uno de su propia cuenta."""
+
+    de_email: EmailStr

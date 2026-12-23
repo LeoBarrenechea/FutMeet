@@ -1,20 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { Comentario } from '../../src/api/types';
 import { useAuth } from '../../src/auth/AuthContext';
+import { Cabecera } from '../../src/components/Cabecera';
+import { PieAccion } from '../../src/components/PieAccion';
 import { Screen } from '../../src/components/Screen';
 import { useChat } from '../../src/hooks/useChat';
 import { colors, font, radius, spacing } from '../../src/theme';
@@ -35,55 +27,49 @@ export default function SalaScreen() {
   }
 
   return (
-    <Screen padded={false}>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Ionicons name="arrow-back" size={26} color={colors.textOnPrimary} />
-        </Pressable>
-        <View style={styles.headerCenter}>
-          <Text style={styles.title}>Sala del partido</Text>
-          <Text style={styles.estado}>{conectado ? 'En línea' : 'Conectando…'}</Text>
-        </View>
-        <View style={{ width: 26 }} />
-      </View>
-
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 90 : 0}
-      >
-        {cargandoHistorial ? (
-          <ActivityIndicator color={colors.textOnPrimary} style={{ marginTop: spacing.xl }} />
-        ) : (
-          <FlatList
-            ref={listRef}
-            data={mensajes}
-            keyExtractor={(m) => String(m.id_comentario)}
-            renderItem={({ item }) => (
-              <Burbuja mensaje={item} propio={item.id_usuario === usuario?.id_usuario} />
-            )}
-            contentContainerStyle={styles.lista}
-            onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
-            ListEmptyComponent={<Text style={styles.vacio}>Sé el primero en escribir 👋</Text>}
-          />
-        )}
-
-        <View style={styles.inputBar}>
+    <Screen>
+      <Cabecera
+        titulo="Sala del partido"
+        subtitulo={conectado ? 'En línea' : 'Conectando…'}
+        volver={{ texto: 'Volver', onPress: () => router.back() }}
+      />
+      {cargandoHistorial ? (
+        <ActivityIndicator color={colors.primary} style={styles.cargando} accessibilityLabel="Cargando mensajes" />
+      ) : (
+        <FlatList
+          ref={listRef}
+          style={styles.flex}
+          data={mensajes}
+          keyExtractor={(m) => String(m.id_comentario)}
+          renderItem={({ item }) => <Burbuja mensaje={item} propio={item.id_usuario === usuario?.id_usuario} />}
+          contentContainerStyle={styles.lista}
+          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: true })}
+          ListEmptyComponent={<Text style={styles.vacio}>Todavía no hay mensajes. Escribe el primero.</Text>}
+        />
+      )}
+      <PieAccion>
+        <View style={styles.barra}>
           <TextInput
             style={styles.input}
             value={texto}
             onChangeText={setTexto}
-            placeholder="Escribe un mensaje…"
+            placeholder="Escribe un mensaje"
+            accessibilityLabel="Mensaje"
             placeholderTextColor={colors.placeholder}
             multiline
             maxLength={300}
-            onSubmitEditing={onEnviar}
           />
-          <Pressable style={styles.enviar} onPress={onEnviar} disabled={!texto.trim()}>
-            <Ionicons name="send" size={20} color={colors.textOnPrimary} />
+          <Pressable
+            style={[styles.enviar, !texto.trim() && styles.inactivo]}
+            onPress={onEnviar}
+            disabled={!texto.trim()}
+            accessibilityRole="button"
+            accessibilityLabel="Enviar"
+          >
+            <Ionicons name="send" size={20} color={colors.text} />
           </Pressable>
         </View>
-      </KeyboardAvoidingView>
+      </PieAccion>
     </Screen>
   );
 }
@@ -91,9 +77,7 @@ export default function SalaScreen() {
 function Burbuja({ mensaje, propio }: { mensaje: Comentario; propio: boolean }) {
   return (
     <View style={[styles.burbujaWrap, propio ? styles.derecha : styles.izquierda]}>
-      {!propio ? (
-        <Text style={styles.autor}>{mensaje.de_nombre || mensaje.de_usuario}</Text>
-      ) : null}
+      {!propio ? <Text style={styles.autor}>{mensaje.de_nombre || mensaje.de_usuario}</Text> : null}
       <View style={[styles.burbuja, propio ? styles.burbujaPropia : styles.burbujaOtro]}>
         <Text style={[styles.texto, propio && styles.textoPropio]}>{mensaje.de_comentario}</Text>
       </View>
@@ -103,50 +87,32 @@ function Burbuja({ mensaje, propio }: { mensaje: Comentario; propio: boolean }) 
 
 const styles = StyleSheet.create({
   flex: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
-  },
-  headerCenter: { alignItems: 'center' },
-  title: { color: colors.textOnPrimary, fontSize: font.sizes.lg, fontWeight: font.weights.bold },
-  estado: { color: colors.textOnPrimary, opacity: 0.8, fontSize: font.sizes.sm },
+  cargando: { flex: 1 },
   lista: { padding: spacing.lg, gap: spacing.sm },
-  vacio: { color: colors.textOnPrimary, opacity: 0.85, textAlign: 'center', marginTop: spacing.xl },
+  vacio: { color: colors.textMuted, fontSize: font.sizes.md, textAlign: 'center', marginTop: spacing.xl },
   burbujaWrap: { maxWidth: '80%' },
   izquierda: { alignSelf: 'flex-start' },
   derecha: { alignSelf: 'flex-end' },
-  autor: { color: colors.textOnPrimary, opacity: 0.85, fontSize: font.sizes.sm, marginBottom: 2, marginLeft: spacing.sm },
-  burbuja: { paddingHorizontal: spacing.md, paddingVertical: spacing.sm, borderRadius: radius.lg },
-  burbujaOtro: { backgroundColor: colors.card, borderBottomLeftRadius: 4 },
-  burbujaPropia: { backgroundColor: colors.primaryDark, borderBottomRightRadius: 4 },
-  texto: { color: colors.text, fontSize: font.sizes.md },
+  autor: { color: colors.textMuted, fontSize: font.sizes.sm, fontWeight: font.weights.semibold, marginBottom: 2, marginLeft: spacing.xs },
+  burbuja: { paddingHorizontal: 14, paddingVertical: spacing.sm, borderRadius: radius.lg },
+  burbujaOtro: { backgroundColor: colors.card, borderWidth: 1, borderColor: colors.border, borderBottomLeftRadius: 4 },
+  burbujaPropia: { backgroundColor: colors.primary, borderBottomRightRadius: 4 },
+  texto: { color: colors.text, fontSize: font.sizes.md, lineHeight: 22 },
   textoPropio: { color: colors.textOnPrimary },
-  inputBar: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: spacing.sm,
-    padding: spacing.md,
-    backgroundColor: colors.bgDark,
-  },
+  barra: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
   input: {
     flex: 1,
-    backgroundColor: colors.card,
-    borderRadius: radius.pill,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    minHeight: 48,
     maxHeight: 120,
+    backgroundColor: colors.card,
+    borderRadius: radius.sm,
+    borderWidth: 1.5,
+    borderColor: colors.inputBorder,
+    paddingHorizontal: 14,
+    paddingVertical: 12,
     fontSize: font.sizes.md,
     color: colors.text,
   },
-  enviar: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
-    backgroundColor: colors.primary,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  enviar: { width: 48, height: 48, borderRadius: radius.sm, backgroundColor: colors.accent, alignItems: 'center', justifyContent: 'center' },
+  inactivo: { opacity: 0.5 },
 });

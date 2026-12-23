@@ -1,93 +1,119 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { useState } from 'react';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
+import { Posicion } from '../../src/api/types';
 import { useAuth } from '../../src/auth/AuthContext';
 import { Button } from '../../src/components/Button';
-import { Card } from '../../src/components/Card';
+import { Cabecera } from '../../src/components/Cabecera';
+import { Camiseta } from '../../src/components/Camiseta';
+import { Hoja } from '../../src/components/Hoja';
+import { LineasCampo } from '../../src/components/LineasCampo';
 import { Screen } from '../../src/components/Screen';
+import { CampoPosicion } from '../../src/components/SelectorPosicion';
+import { iniciales, nombreCompleto } from '../../src/nombres';
 import { colors, font, spacing } from '../../src/theme';
 
-const POS_LABEL: Record<string, string> = {
-  delantero: 'Delantero',
-  medioCampo: 'Medio campo',
-  defensa: 'Defensa',
-  portero: 'Portero',
-  todas: 'Todas',
+const JUEGAS: Record<Posicion, string> = {
+  portero: 'Juegas de portero',
+  defensa: 'Juegas de defensa',
+  medioCampo: 'Juegas de medio campo',
+  delantero: 'Juegas de delantero',
+  todas: 'Juegas en cualquier posición',
 };
 
 export default function PerfilScreen() {
   const { usuario, logout } = useAuth();
   const router = useRouter();
+  const [preguntar, setPreguntar] = useState(false);
 
-  const nombreCompleto =
-    [usuario?.de_nombre, usuario?.de_apellido].filter(Boolean).join(' ') ||
-    usuario?.de_usuario ||
-    '';
+  if (!usuario) return null; // al cerrar sesión, mientras cambia de pantalla
 
+  const nombre = nombreCompleto(usuario);
   return (
     <Screen>
-      <Text style={styles.title}>Perfil</Text>
-
-      <View style={styles.avatarWrap}>
-        <View style={styles.avatar}>
-          <Ionicons name="person" size={48} color={colors.primary} />
+      <Cabecera titulo="Perfil" />
+      <ScrollView>
+        <View style={styles.ficha}>
+          <LineasCampo opacidad={0.13} />
+          <Camiseta tipo="yo" iniciales={iniciales(nombre)} ancho={116} />
+          <View style={styles.quien}>
+            <Text style={styles.nombre}>{nombre}</Text>
+            <Text style={styles.usuario}>@{usuario.de_usuario}</Text>
+          </View>
         </View>
-        <Text style={styles.nombre}>{nombreCompleto}</Text>
-        <Text style={styles.usuario}>@{usuario?.de_usuario}</Text>
-      </View>
 
-      <Card style={styles.card}>
-        <Fila icon="mail-outline" valor={usuario?.de_email ?? '—'} />
-        <Fila icon="football-outline" valor={POS_LABEL[usuario?.de_pos_fav ?? 'todas'] ?? 'Todas'} />
-        <Fila icon="flag-outline" valor={usuario?.de_pais || 'Sin país'} />
-      </Card>
+        {!usuario.de_nombre ? (
+          <View style={[styles.seccion, styles.consejo]}>
+            <Ionicons name="person-outline" size={24} color={colors.primary} />
+            <Text style={styles.consejoTexto}>Añade tu nombre para que te reconozcan en los partidos.</Text>
+          </View>
+        ) : null}
 
-      <Button
-        title="Editar perfil"
-        onPress={() => router.push('/editar-perfil')}
-        style={{ marginTop: spacing.xl }}
-      />
-      <Button
-        title="Cerrar sesión"
-        variant="secondary"
-        onPress={logout}
-        style={{ marginTop: spacing.md }}
-      />
+        <View style={styles.seccion}>
+          <Text style={styles.titulo}>{JUEGAS[usuario.de_pos_fav]}</Text>
+          <CampoPosicion valor={usuario.de_pos_fav} />
+        </View>
+
+        <View style={styles.seccion}>
+          <View style={styles.dato}>
+            <Text style={styles.etiqueta}>Correo</Text>
+            <View style={styles.valorCaja}>
+              <Text style={styles.valor}>{usuario.de_email}</Text>
+              <Text style={styles.nota}>Solo lo ves tú</Text>
+            </View>
+          </View>
+          <View style={styles.dato}>
+            <Text style={styles.etiqueta}>País</Text>
+            <View style={styles.valorCaja}>
+              <Text style={[styles.valor, !usuario.de_pais && styles.sinValor]}>{usuario.de_pais || 'Sin indicar'}</Text>
+            </View>
+          </View>
+        </View>
+
+        <View style={styles.botones}>
+          <Button title="Editar perfil" variant="secondary" onPress={() => router.push('/editar-perfil')} style={styles.boton} />
+          <Button title="Cerrar sesión" variant="danger" onPress={() => setPreguntar(true)} style={styles.boton} />
+        </View>
+      </ScrollView>
+
+      <Hoja
+        visible={preguntar}
+        titulo="¿Cerrar sesión?"
+        texto="Para volver a entrar necesitarás tu correo y tu contraseña."
+        onCerrar={() => setPreguntar(false)}
+      >
+        <Button title="Cerrar sesión" variant="dangerSolid" onPress={logout} />
+        <Button title="Seguir dentro" variant="secondary" onPress={() => setPreguntar(false)} />
+      </Hoja>
     </Screen>
   );
 }
 
-function Fila({ icon, valor }: { icon: keyof typeof Ionicons.glyphMap; valor: string }) {
-  return (
-    <View style={styles.fila}>
-      <Ionicons name={icon} size={20} color={colors.primary} />
-      <Text style={styles.filaValor}>{valor}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
-  title: {
-    color: colors.textOnPrimary,
-    fontSize: font.sizes.xl,
-    fontWeight: font.weights.bold,
-    textAlign: 'center',
-    marginBottom: spacing.lg,
-  },
-  avatarWrap: { alignItems: 'center', marginBottom: spacing.lg },
-  avatar: {
-    width: 96,
-    height: 96,
-    borderRadius: 48,
-    backgroundColor: colors.cardMuted,
+  ficha: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
+    gap: spacing.md,
+    backgroundColor: colors.primaryDark,
+    overflow: 'hidden',
+    paddingHorizontal: spacing.lg,
+    paddingVertical: 22,
   },
-  nombre: { color: colors.textOnPrimary, fontSize: font.sizes.lg, fontWeight: font.weights.bold },
-  usuario: { color: colors.textOnPrimary, opacity: 0.85, marginTop: 2 },
-  card: { gap: spacing.md },
-  fila: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  filaValor: { color: colors.text, fontSize: font.sizes.md },
+  quien: { flex: 1 },
+  nombre: { color: colors.textOnPrimary, fontFamily: font.titulo, fontSize: font.sizes.xxl, lineHeight: 36 },
+  usuario: { color: colors.textOnPrimary, fontSize: font.sizes.md, marginTop: 4 },
+  seccion: { paddingHorizontal: spacing.lg, paddingVertical: 18, borderBottomWidth: 1, borderBottomColor: colors.border },
+  consejo: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  consejoTexto: { flex: 1, color: colors.text, fontSize: font.sizes.md, lineHeight: 22 },
+  titulo: { color: colors.text, fontSize: font.sizes.md, fontWeight: font.weights.bold, marginBottom: 10 },
+  dato: { flexDirection: 'row', justifyContent: 'space-between', gap: spacing.md, paddingVertical: spacing.sm },
+  etiqueta: { color: colors.textMuted, fontSize: font.sizes.md },
+  valorCaja: { flex: 1, alignItems: 'flex-end' },
+  valor: { color: colors.text, fontSize: font.sizes.md, fontWeight: font.weights.semibold, textAlign: 'right' },
+  sinValor: { color: colors.textMuted, fontWeight: font.weights.regular },
+  nota: { color: colors.textMuted, fontSize: font.sizes.sm },
+  botones: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, padding: spacing.lg },
+  boton: { flexGrow: 1, flexBasis: 140 },
 });

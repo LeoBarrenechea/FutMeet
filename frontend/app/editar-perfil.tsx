@@ -1,38 +1,30 @@
-import { Ionicons } from '@expo/vector-icons';
-import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
-import { AxiosError } from 'axios';
+import { ScrollView, StyleSheet } from 'react-native';
 
+import { mensajeError } from '../src/api/errores';
 import { updateMe } from '../src/api/usuarios';
 import { Posicion } from '../src/api/types';
 import { useAuth } from '../src/auth/AuthContext';
+import { AvisoError } from '../src/components/AvisoError';
 import { Button } from '../src/components/Button';
+import { Cabecera } from '../src/components/Cabecera';
 import { Input } from '../src/components/Input';
-import { PosicionSelector } from '../src/components/PosicionSelector';
+import { PieAccion } from '../src/components/PieAccion';
 import { Screen } from '../src/components/Screen';
-import { colors, font, spacing } from '../src/theme';
+import { SelectorPosicion } from '../src/components/SelectorPosicion';
+import { useTostada } from '../src/components/Tostada';
+import { spacing } from '../src/theme';
 
 export default function EditarPerfilScreen() {
   const router = useRouter();
-  const queryClient = useQueryClient();
-  const { usuario, refrescarUsuario } = useAuth();
+  const avisar = useTostada();
+  const { usuario, setUsuario } = useAuth();
 
   const [nombre, setNombre] = useState(usuario?.de_nombre ?? '');
   const [apellido, setApellido] = useState(usuario?.de_apellido ?? '');
   const [pais, setPais] = useState(usuario?.de_pais ?? '');
-  const [posicion, setPosicion] = useState<Posicion>(
-    (usuario?.de_pos_fav as Posicion) ?? 'todas',
-  );
+  const [posicion, setPosicion] = useState<Posicion>(usuario?.de_pos_fav ?? 'todas');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -40,18 +32,17 @@ export default function EditarPerfilScreen() {
     setError(null);
     setLoading(true);
     try {
-      await updateMe({
+      const guardado = await updateMe({
         de_nombre: nombre.trim() || null,
         de_apellido: apellido.trim() || null,
         de_pais: pais.trim() || null,
         de_pos_fav: posicion,
       });
-      await refrescarUsuario();
-      await queryClient.invalidateQueries({ queryKey: ['usuario'] });
+      setUsuario(guardado);
+      avisar('Cambios guardados');
       router.back();
     } catch (e) {
-      const err = e as AxiosError<{ detail?: string }>;
-      setError(err.response?.data?.detail ?? 'No se pudieron guardar los cambios');
+      setError(mensajeError(e, 'No se pudieron guardar los cambios'));
     } finally {
       setLoading(false);
     }
@@ -59,41 +50,19 @@ export default function EditarPerfilScreen() {
 
   return (
     <Screen>
-      <View style={styles.header}>
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Ionicons name="arrow-back" size={26} color={colors.textOnPrimary} />
-        </Pressable>
-        <Text style={styles.title}>Editar perfil</Text>
-        <View style={{ width: 26 }} />
-      </View>
-
-      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.flex}>
-        <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-          <View style={styles.form}>
-            <Input label="Nombre" value={nombre} onChangeText={setNombre} placeholder="Lucas" />
-            <Input label="Apellido" value={apellido} onChangeText={setApellido} placeholder="Gutiérrez" />
-            <Input label="País" value={pais} onChangeText={setPais} placeholder="ej. España" />
-            <PosicionSelector value={posicion} onChange={setPosicion} />
-
-            {error ? <Text style={styles.error}>{error}</Text> : null}
-
-            <Button title="Guardar cambios" onPress={onSubmit} loading={loading} style={{ marginTop: spacing.sm }} />
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+      <Cabecera titulo="Editar perfil" volver={{ texto: 'Perfil', onPress: () => router.back() }} />
+      <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.form}>
+        <AvisoError texto={error} />
+        <Input label="Nombre (opcional)" value={nombre} onChangeText={setNombre} placeholder="ej. Lucas" maxLength={50} />
+        <Input label="Apellido (opcional)" value={apellido} onChangeText={setApellido} placeholder="ej. Gutiérrez" maxLength={50} />
+        <Input label="País (opcional)" value={pais} onChangeText={setPais} placeholder="ej. España" maxLength={50} />
+        <SelectorPosicion valor={posicion} onCambiar={setPosicion} />
+      </ScrollView>
+      <PieAccion>
+        <Button title="Guardar cambios" onPress={onSubmit} loading={loading} />
+      </PieAccion>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
-  flex: { flex: 1 },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    marginBottom: spacing.lg,
-  },
-  title: { color: colors.textOnPrimary, fontSize: font.sizes.lg, fontWeight: font.weights.bold },
-  form: { backgroundColor: colors.card, borderRadius: 20, padding: spacing.lg },
-  error: { color: colors.danger, marginBottom: spacing.sm },
-});
+const styles = StyleSheet.create({ form: { padding: spacing.lg, gap: spacing.lg } });

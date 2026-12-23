@@ -11,7 +11,7 @@ export interface Usuario {
   de_email: string;
   de_nombre?: string | null;
   de_apellido?: string | null;
-  de_pos_fav: Posicion | string;
+  de_pos_fav: Posicion;
   de_pais?: string | null;
 }
 
@@ -26,7 +26,10 @@ export interface Partido {
   id_usuario_creador: number;
   de_lugar: string;
   de_pais?: string | null;
-  fe_partido?: string | null;
+  fe_partido: string; // UTC
+  nm_plazas_libres: number; // por cubrir ahora; no cuenta al creador
+  fe_cancelado?: string | null;
+  fl_apuntado: boolean; // si lo está quien ha iniciado sesión
   fe_creado?: string | null;
 }
 
@@ -42,8 +45,8 @@ export interface RegistroPayload {
 
 export interface CrearPartidoPayload {
   de_lugar: string;
-  de_pais?: string;
-  fe_partido?: string;
+  fe_partido: string; // UTC, de toISOString()
+  nm_plazas_libres: number;
 }
 
 export interface Miembro {
